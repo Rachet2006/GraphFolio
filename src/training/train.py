@@ -12,7 +12,7 @@ from src.data.graph import build_all_graphs
 from src.data.dataset import load_dataset
 from src.model.gat import StockGAT
 from src.model.portfolio import PortfolioLayer
-from src.model.loss import sharpe_loss
+from src.model.loss import sharpe_loss, return_aux_loss
 from configs import (
     NODE_FEATURES,
     GAT_HIDDEN,
@@ -95,11 +95,13 @@ def train():
 
             try:
                 w = portfolio_layer(mu, cov)
-                loss = sharpe_loss(w, fwd_returns, actual_cov)
+                s_loss = sharpe_loss(w, fwd_returns, actual_cov)
+                a_loss = return_aux_loss(mu, fwd_returns)
+                loss = s_loss + 0.1 * a_loss
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
                 optimizer.step()
-                epoch_losses.append(loss.item())
+                epoch_losses.append(s_loss.item())
             except Exception as e:
                 # QP solver can occasionally fail — skip this sample
                 optimizer.zero_grad()

@@ -1,4 +1,5 @@
 import torch
+import torch.nn.functional as F
 
 
 def sharpe_loss(
@@ -27,3 +28,24 @@ def sharpe_loss(
     portfolio_var = weights @ actual_cov @ weights
     portfolio_vol = torch.sqrt(portfolio_var + eps)
     return -(portfolio_return / portfolio_vol)
+
+
+def return_aux_loss(
+    mu: torch.Tensor,
+    fwd_returns: torch.Tensor,
+) -> torch.Tensor:
+    """
+    Auxiliary MSE loss on predicted returns vs actual forward returns.
+
+    Provides direct supervision to the return head so it learns to predict
+    returns accurately, rather than relying solely on sparse gradients
+    flowing back through the QP solver.
+
+    Args:
+        mu:          (N,) predicted returns from GAT return head
+        fwd_returns: (N,) actual forward returns for each stock
+
+    Returns:
+        scalar MSE loss
+    """
+    return F.mse_loss(mu.float(), fwd_returns.float())

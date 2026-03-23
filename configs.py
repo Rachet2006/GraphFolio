@@ -29,7 +29,7 @@ CORRELATION_WINDOW = 63  # trading days (~3 months)
 REBALANCE_FREQ = "W-FRI"  # weekly, every Friday
 
 # --- Model ---
-NODE_FEATURES = 17  # 3 momentum + 1 beta + 1 logvol + 12 sector one-hot (P/E and D/E skipped)
+NODE_FEATURES = 21  # 3 momentum + 1 beta + 1 logvol + 12 sector one-hot + 4 new (realized_vol, rsi_14, reversal_1w, price_sma_ratio)
 GAT_HIDDEN = 64
 GAT_HEADS = 4
 DROPOUT = 0.3

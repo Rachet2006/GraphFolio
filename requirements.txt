@@ -1,0 +1,13 @@
+kiteconnect
+python-dotenv
+pandas
+numpy
+pyarrow
+torch
+torch_geometric
+cvxpy
+cvxpylayers
+streamlit
+plotly
+networkx
+scikit-learn

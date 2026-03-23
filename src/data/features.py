@@ -329,12 +329,12 @@ def build_features():
     features = features.sort_index()
 
     features.to_parquet(FEATURES_PATH)
-    print(f"Saved features: {features.shape} → {FEATURES_PATH}")
+    print(f"Saved features: {features.shape} ->{FEATURES_PATH}")
 
     print("Computing forward returns...")
     fwd = compute_forward_returns(close, weeks)
     fwd.to_parquet(RETURNS_PATH)
-    print(f"Saved forward returns: {fwd.shape} → {RETURNS_PATH}")
+    print(f"Saved forward returns: {fwd.shape} ->{RETURNS_PATH}")
 
 
 if __name__ == "__main__":

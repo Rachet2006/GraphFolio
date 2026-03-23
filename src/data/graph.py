@@ -25,7 +25,8 @@ def build_ticker_index(tickers_df: pd.DataFrame) -> dict:
 def build_static_edges(sector_edges_path: str, ticker_index: dict):
     """
     Load hand-curated sector/supply-chain edges.
-    Returns edge_index (2, E) and edge_attr (E, 1) as tensors.
+    Returns edge_index (2, E) and edge_attr (E, 2) as tensors.
+    Channel 0: edge weight magnitude. Channel 1: sign (always +1 for sector edges).
     """
     df = pd.read_csv(sector_edges_path)
 
@@ -37,7 +38,9 @@ def build_static_edges(sector_edges_path: str, ticker_index: dict):
     weights = df["weight"].tolist()
 
     edge_index = torch.tensor([src, dst], dtype=torch.long)
-    edge_attr = torch.tensor(weights, dtype=torch.float).unsqueeze(1)
+    magnitudes = torch.tensor([abs(w) for w in weights], dtype=torch.float)
+    signs = torch.ones(len(weights), dtype=torch.float)  # sector edges are always positive
+    edge_attr = torch.stack([magnitudes, signs], dim=1)   # (E, 2)
     return edge_index, edge_attr
 
 
@@ -45,8 +48,9 @@ def build_correlation_edges(close_window: pd.DataFrame, ticker_index: dict, thre
     """
     Build dynamic correlation edges from a (days, tickers) window of close prices.
     Only keeps edges where |correlation| > threshold.
-    Edge weight = correlation value (signed).
-    Returns edge_index (2, E) and edge_attr (E, 1) as tensors.
+    Returns edge_index (2, E) and edge_attr (E, 2): [magnitude, sign] per edge.
+    Separating magnitude from sign lets GAT attend differently to positive vs
+    negative correlations (e.g. pairs trading vs momentum following).
     """
     returns = close_window.pct_change(fill_method=None).dropna(how="all")
     corr = returns.corr()
@@ -66,14 +70,16 @@ def build_correlation_edges(close_window: pd.DataFrame, ticker_index: dict, thre
             if abs(val) > threshold:
                 src.append(ticker_index[t1])
                 dst.append(ticker_index[t2])
-                weights.append(val)
+                weights.append(float(val))
 
     if len(src) == 0:
         edge_index = torch.zeros((2, 0), dtype=torch.long)
-        edge_attr = torch.zeros((0, 1), dtype=torch.float)
+        edge_attr = torch.zeros((0, 2), dtype=torch.float)
     else:
         edge_index = torch.tensor([src, dst], dtype=torch.long)
-        edge_attr = torch.tensor(weights, dtype=torch.float).unsqueeze(1)
+        magnitudes = torch.tensor([abs(w) for w in weights], dtype=torch.float)
+        signs = torch.tensor([1.0 if w >= 0 else -1.0 for w in weights], dtype=torch.float)
+        edge_attr = torch.stack([magnitudes, signs], dim=1)  # (E, 2)
 
     return edge_index, edge_attr
 

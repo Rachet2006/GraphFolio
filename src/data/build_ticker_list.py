@@ -54,7 +54,7 @@ NIFTY50 = {
     "SBIN":       ("SBIN",       "Financial Services"),
     "SHRIRAMFIN": ("SHRIRAMFIN", "Financial Services"),
     "SUNPHARMA":  ("SUNPHARMA",  "Healthcare"),
-    "TATAMOTORS": ("TMCV",       "Automobile"),
+    "TATAMOTORS": ("TATAMOTORS", "Automobile"),
     "TATACONSUM": ("TATACONSUM", "FMCG"),
     "TATASTEEL":  ("TATASTEEL",  "Metals & Mining"),
     "TCS":        ("TCS",        "IT"),

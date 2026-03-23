@@ -9,7 +9,7 @@ KITE_API_SECRET = os.getenv("KITE_API_SECRET")
 KITE_ACCESS_TOKEN = os.getenv("KITE_ACCESS_TOKEN")
 
 # --- Data ---
-START_DATE = "2018-01-01"
+START_DATE = "2015-01-01"
 END_DATE = None  # None = today
 
 RAW_DATA_DIR = "data/raw"
@@ -24,12 +24,12 @@ NIFTY50_TICKERS_PATH = "data/nifty50_tickers.csv"
 SECTOR_EDGES_PATH    = "data/sector_edges.csv"
 
 # --- Graph ---
-CORRELATION_THRESHOLD = 0.4
-CORRELATION_WINDOW = 63  # trading days (~3 months)
+CORRELATION_THRESHOLD = 0.35
+CORRELATION_WINDOW = 126  # trading days (~6 months)
 REBALANCE_FREQ = "W-FRI"  # weekly, every Friday
 
 # --- Model ---
-NODE_FEATURES = 21  # 3 momentum + 1 beta + 1 logvol + 12 sector one-hot + 4 new (realized_vol, rsi_14, reversal_1w, price_sma_ratio)
+NODE_FEATURES = 20  # 9 continuous (mom_1m/3m/12m, beta, logvol, realized_vol, rsi, reversal, price_sma) + 11 sector one-hot (25-stock universe)
 GAT_HIDDEN = 64
 GAT_HEADS = 4
 DROPOUT = 0.3
@@ -38,11 +38,11 @@ DROPOUT = 0.3
 MAX_WEIGHT = 0.10  # 10% cap per stock
 
 # --- Training ---
-TRAIN_START = "2018-01-01"
-TRAIN_END = "2022-12-31"
-VAL_START = "2023-01-01"
-VAL_END = "2023-12-31"
-TEST_START = "2024-01-01"
+TRAIN_START = "2015-01-01"
+TRAIN_END = "2021-12-31"
+VAL_START = "2022-01-01"
+VAL_END = "2022-12-31"
+TEST_START = "2023-01-01"
 
 LEARNING_RATE = 1e-3
 FORWARD_RETURN_DAYS = 21  # ~1 month

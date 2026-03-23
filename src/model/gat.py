@@ -4,18 +4,45 @@ import torch.nn.functional as F
 from torch_geometric.nn import GATConv
 
 
+class TemporalNodeEncoder(nn.Module):
+    """
+    Per-node GRU that processes a T-week sequence of node features and
+    outputs a hidden state used as the initial node embedding for the GAT.
+
+    By encoding temporal history (momentum persistence, mean-reversion
+    dynamics), the GAT receives richer starting representations instead
+    of just the current week's snapshot.
+    """
+
+    def __init__(self, in_channels: int, hidden: int):
+        super().__init__()
+        # hidden = in_channels so the GRU output is a drop-in for x,
+        # requiring no shape changes in the downstream GAT layers.
+        self.gru = nn.GRU(input_size=in_channels, hidden_size=hidden, batch_first=True)
+
+    def forward(self, x_seq: torch.Tensor) -> torch.Tensor:
+        """
+        Args:
+            x_seq: (N, T, in_channels) — T weekly feature vectors per stock
+        Returns:
+            (N, hidden) — GRU hidden state encoding the full T-week history
+        """
+        _, h_n = self.gru(x_seq)  # h_n: (1, N, hidden)
+        return h_n.squeeze(0)     # (N, hidden)
+
+
 class StockGAT(nn.Module):
     def __init__(self, in_channels: int, hidden: int = 64, heads: int = 4, dropout: float = 0.3):
         super().__init__()
         self.dropout = dropout
 
-        # 3 GAT layers
+        # 3 GAT layers (edge_dim=2: [magnitude, sign] channels)
         # conv1: (N, in_channels) → (N, hidden*heads)
-        self.conv1 = GATConv(in_channels, hidden, heads=heads, edge_dim=1, dropout=dropout)
+        self.conv1 = GATConv(in_channels, hidden, heads=heads, edge_dim=2, dropout=dropout)
         # conv2: (N, hidden*heads) → (N, hidden*heads)
-        self.conv2 = GATConv(hidden * heads, hidden, heads=heads, edge_dim=1, dropout=dropout)
+        self.conv2 = GATConv(hidden * heads, hidden, heads=heads, edge_dim=2, dropout=dropout)
         # conv3: (N, hidden*heads) → (N, hidden), single head
-        self.conv3 = GATConv(hidden * heads, hidden, heads=1, edge_dim=1, dropout=dropout)
+        self.conv3 = GATConv(hidden * heads, hidden, heads=1, edge_dim=2, dropout=dropout)
 
         # Residual projections to match dimensions at each layer boundary
         self.res1 = nn.Linear(in_channels, hidden * heads, bias=False)
@@ -35,13 +62,21 @@ class StockGAT(nn.Module):
         # Volatility head: predicts per-stock annualized volatility (positive via softplus)
         self.sigma_head = nn.Linear(hidden, 1)
 
+        # Temporal encoder: processes T-week node feature sequences before GAT
+        # hidden = in_channels so output slots directly into the existing conv1 input
+        self.temporal_encoder = TemporalNodeEncoder(in_channels, in_channels)
+
         self.elu = nn.ELU()
         self.drop = nn.Dropout(dropout)
 
-    def forward(self, x, edge_index, edge_attr):
-        # x: (N, in_channels)
-        # edge_index: (2, E)
+    def forward(self, x, edge_index, edge_attr, x_seq=None):
+        # x:        (N, in_channels)  — current week node features
+        # edge_index:(2, E)
         # edge_attr: (E, 1)
+        # x_seq:    (N, T, in_channels) optional T-week sequence for temporal encoder
+
+        if x_seq is not None:
+            x = self.temporal_encoder(x_seq)  # (N, in_channels)
 
         # Layer 1 + residual + norm
         h1 = self.elu(self.conv1(x, edge_index, edge_attr))

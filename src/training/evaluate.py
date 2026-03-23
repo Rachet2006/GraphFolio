@@ -105,10 +105,15 @@ def run_gat(test_samples, model, portfolio_layer, device) -> tuple:
 
     with torch.no_grad():
         for s in test_samples:
-            graph = s["graph"].to(device)
+            # Move tensors individually to avoid PyG Data.to() in-place mutation
+            graph = s["graph"]
+            x = graph.x.to(device)
+            edge_index = graph.edge_index.to(device)
+            edge_attr = graph.edge_attr.to(device)
+            x_seq = torch.stack([g.x for g in s["graphs"]], dim=0).permute(1, 0, 2).to(device)
             fwd = s["fwd_returns"].numpy()
 
-            mu, cov = model(graph.x, graph.edge_index, graph.edge_attr)
+            mu, cov = model(x, edge_index, edge_attr, x_seq=x_seq)
             try:
                 w = portfolio_layer(mu, cov).cpu().numpy()
             except Exception:
@@ -140,7 +145,8 @@ def evaluate():
     graphs = build_all_graphs()
     dataset = load_dataset(graphs)
     train_samples, _, test_samples = dataset.split(TRAIN_END, VAL_END)
-    print(f"Test samples: {len(test_samples)}")
+    n_assets = test_samples[0]["fwd_returns"].shape[0]
+    print(f"Test samples: {len(test_samples)} | Assets: {n_assets}")
 
     # --- Baselines ---
     print("\nRunning baselines...")
@@ -157,7 +163,7 @@ def evaluate():
     print("\nLoading GAT model...")
     model = StockGAT(in_channels=NODE_FEATURES, hidden=GAT_HIDDEN, heads=GAT_HEADS, dropout=DROPOUT).to(device)
     model.load_state_dict(torch.load(CHECKPOINT_PATH, map_location=device))
-    portfolio_layer = PortfolioLayer(n_assets=50, max_weight=MAX_WEIGHT)
+    portfolio_layer = PortfolioLayer(n_assets=n_assets, max_weight=MAX_WEIGHT)
 
     gat_returns, gat_weights = run_gat(test_samples, model, portfolio_layer, device)
     print_metrics("StockGAT", gat_returns, gat_weights)
